@@ -1,0 +1,17 @@
+# game data and anything derived from it: never commit
+disc/
+asm/
+build/
+play/
+ghidra/
+launcher.json
+undefined_funcs_auto.txt
+undefined_syms_auto.txt
+*.d
+__pycache__/
+launcher-cli.log
+KulaWorldLauncher.exe
+.pyinstaller/
+recomp/
+sces_010.00.ld
+reloc_addrs.txt
