@@ -13,6 +13,10 @@ Dieses Repo enthält keine Spieldaten und keinen Spielcode. Der Launcher erzeugt
    übersetzt den MIPS-Code der Disc statisch nach C und kompiliert ihn zu `Kula_World__EU_.exe`. Dauert einige Minuten.
 4. **Spielen**: startet die native exe – kein Emulator, keine Sony-BIOS (es wird die freie OpenBIOS mitkompiliert).
 
+Gegenüber der PlayStation stellt der Launcher ein: kein Polygon-Wackeln (PGXP), Rendering in 1080p und eine
+40-%-Totzone am Analogstick (sonst lenkt ein leicht schräger Druck die Kugel). Im Spiel-Launcher von psxrecomp
+lassen sich Auflösung, Steuerung, Memory Cards und Mods weiter einstellen.
+
 Voraussetzung: Windows 10/11 x64 und [Git](https://git-scm.com/) (`winget install Git.Git`).
 Ohne Oberfläche: `KulaWorldLauncher.exe --cli "Pfad\zum\Spiel.cue" [--play]` (Ausgabe in `launcher-cli.log`).
 
@@ -23,6 +27,12 @@ Ohne Oberfläche: `KulaWorldLauncher.exe --cli "Pfad\zum\Spiel.cue" [--play]` (A
 - psxrecomp steht unter der PolyForm Noncommercial License 1.0.0. Es wird nicht mitgeliefert, sondern beim Bauen
   geladen; die gebaute exe enthält dessen Runtime und darf deshalb nur nichtkommerziell genutzt werden.
 - Die Grafiken des Launchers (Kugel, Plattform, Icon) werden vom Code selbst erzeugt; es werden keine Spielgrafiken verwendet.
+
+### Verwandtes Projekt
+
+[Kula World Rerolled](https://github.com/zap0xfce2/Kula-World-Rerolled) geht denselben Weg mit psxrecomp und hat eigene
+Mods: echtes Breitbild bis 21:9, Level-Auswahl, volle Detailstufe in der Ferne, HD-Texturen. Dessen Code steht unter
+keiner Lizenz und ist deshalb hier nicht enthalten.
 
 ## Entwicklung
 

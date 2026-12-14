@@ -42,6 +42,14 @@ PSXRECOMP_SHA = 'e49a2b82f3686e29c408fb6fa73b2b43e5a082b4'
 RECOMP_UI_SHA = '8957688aa52ff101145da0a8afffab23bd6cc54a'
 ENGINE_DIR = os.path.join(RECOMP_DIR, 'psxrecomp')
 # our CMakeLists replaces the generated one: OpenBIOS only, so nobody needs a Sony BIOS
+# game.toml settings the framework already supports, added to the generated project:
+# PGXP (no PS1 wobble, needs >= 2x), sharp 1080p rendering, and a 40 % stick deadzone,
+# because the stick folds onto the D-pad and a slightly diagonal push otherwise turns the ball
+GAME_TOML_SETTINGS = {
+    'video': {'geometry_correction': 'true', 'perspective_texturing': 'true', 'internal_resolution': '"1080p"'},
+    'controller': {'deadzone': '13107'},
+}
+
 TITLE_CMAKELISTS = """cmake_minimum_required(VERSION 3.20)
 project(PSXTitle C CXX)
 set(PSXRECOMP_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/psxrecomp" CACHE PATH "Shared engine")
@@ -169,7 +177,12 @@ def ensure_toolchain(log):
     shutil.rmtree(tmp, ignore_errors=True)
     with zipfile.ZipFile(zpath) as z:
         z.extractall(tmp)
-    os.replace(tmp, TOOLCHAIN_DIR)
+    inner = [d for d in os.listdir(tmp) if os.path.isdir(os.path.join(tmp, d))]
+    root = tmp if os.path.isdir(os.path.join(tmp, 'bin')) or len(inner) != 1 else os.path.join(tmp, inner[0])
+    if not os.path.isfile(os.path.join(root, 'bin', 'cmake.exe')):
+        raise LauncherError('Toolchain-Archiv hat ein unerwartetes Format (bin\\cmake.exe fehlt).')
+    os.replace(root, TOOLCHAIN_DIR)
+    shutil.rmtree(tmp, ignore_errors=True)
     os.remove(zpath)
 
 
@@ -189,6 +202,22 @@ def git_pin(repo_dir, sha, log, env):
     run(['git', '-C', repo_dir, 'fetch', '--quiet', 'origin', sha], log, env=env)
     run(['git', '-C', repo_dir, 'checkout', '--quiet', sha], log, env=env)
     run(['git', '-C', repo_dir, 'submodule', 'update', '--init', '--recursive', '--quiet'], log, env=env)
+
+
+def patch_game_toml(path, settings=GAME_TOML_SETTINGS):
+    """Add missing keys to existing [section]s of the generated game.toml; keys already set stay."""
+    with open(path, encoding='utf-8') as f:
+        lines = f.read().split('\n')
+    for section, keys in settings.items():
+        start = lines.index(f'[{section}]')  # title.py add always writes [video] and [controller]
+        end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith('[')), len(lines))
+        present = {l.split('=')[0].strip() for l in lines[start + 1:end] if '=' in l}
+        new = [f'{k} = {v}' for k, v in keys.items() if k not in present]
+        while end > start + 1 and not lines[end - 1].strip():
+            end -= 1  # insert before the blank line that separates sections
+        lines[end:end] = new
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
+        f.write('\n'.join(lines))
 
 
 def step_build_native(log):
@@ -216,6 +245,8 @@ def step_build_native(log):
 
     with open(os.path.join(proj, 'CMakeLists.txt'), 'w', encoding='utf-8', newline='\n') as f:
         f.write(TITLE_CMAKELISTS)
+
+    patch_game_toml(os.path.join(proj, 'game.toml'))
 
     log('Baue native exe (dauert einige Minuten) …')
     run(py + [os.path.join('psxrecomp', 'tools', 'title.py'), 'build', '--project-root', '.',
