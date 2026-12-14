@@ -31,7 +31,9 @@ def main(binpath, out):
                 else:
                     o.write(b''.join(sec(elba + s) for s in range((esize + 2047) // 2048))[:esize])
             print(f'{elba:6d} {esize:10d} {"F2" if form2 else "  "} {os.path.join(rel, name)}')
-    pvd = sec(16); assert pvd[1:6] == b'CD001', 'not ISO9660'
+    pvd = sec(16)
+    if pvd[1:6] != b'CD001':
+        raise ValueError('not ISO9660')
     r = pvd[156:190]
     os.makedirs(out, exist_ok=True)
     walk(struct.unpack('<I', r[2:6])[0], struct.unpack('<I', r[10:14])[0], '')

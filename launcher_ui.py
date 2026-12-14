@@ -159,6 +159,11 @@ class LauncherUI:
         self.status = ('Bereit', MUTED)
         self.log_lines = []
         self.log_win = None
+        self.focus = None  # keyboard focus (card index); shown only after Tab, like :focus-visible
+        root.bind('<Tab>', lambda e: self._move_focus(1))
+        root.bind('<Shift-Tab>', lambda e: self._move_focus(-1))
+        for key in ('<Return>', '<space>'):
+            root.bind(key, lambda e: self._activate())
 
         self._background()
         self._hero()
@@ -249,6 +254,7 @@ class LauncherUI:
             c.tag_bind(item, '<Button-1>', lambda e, f=cmd: f())
             c.tag_bind(item, '<Enter>', lambda e, it=item: (c.itemconfig(it, fill=TEXT), c.config(cursor='hand2')))
             c.tag_bind(item, '<Leave>', lambda e, it=item: (c.itemconfig(it, fill=MUTED), c.config(cursor='')))
+        c.create_text(x2, y + 56, text='Tab wählt, Enter startet', anchor='e', fill=MUTED, font=('Segoe UI', 9))
 
     # ----- interaction
     def _hover(self, card, on):
@@ -260,6 +266,19 @@ class LauncherUI:
             self.c.config(cursor='hand2' if on else '')
         else:
             self.c.config(cursor='')
+
+    def _move_focus(self, step):
+        usable = [i for i, cd in enumerate(self.cards) if cd['enabled']]
+        if usable:
+            cur = usable.index(self.focus) if self.focus in usable else (-1 if step > 0 else 0)
+            self.focus = usable[(cur + step) % len(usable)]
+        return 'break'
+
+    def _activate(self):
+        idx = self.focus if self.focus is not None else next(
+            (i for i, cd in enumerate(self.cards) if cd.get('primary')), None)
+        if idx is not None:
+            self._click(self.cards[idx])
 
     def _click(self, card):
         if card['enabled'] and not self.busy:
@@ -280,12 +299,15 @@ class LauncherUI:
                     fn(self.log)
                 self.status = ('Fertig ✓', OK)
             except self.L.LauncherError as e:
-                self.log('FEHLER: ' + str(e))
-                self.status = (str(e).split('\n')[0], ERR)
-                self.root.after(0, lambda: self.messagebox.showerror('Kula World Launcher', str(e)))
+                msg = str(e)  # e is unbound once the except block ends; the dialog runs later
+                self.log('FEHLER: ' + msg)
+                self.status = (msg.split('\n')[0], ERR)
+                self.root.after(0, lambda: self.messagebox.showerror('Kula World Launcher', msg))
             except Exception as e:  # unexpected: show instead of dying silently
-                self.log(f'FEHLER: {type(e).__name__}: {e}')
-                self.status = (f'{type(e).__name__}: {e}', ERR)
+                msg = f'{type(e).__name__}: {e}'
+                self.log('FEHLER: ' + msg)
+                self.status = (msg, ERR)
+                self.root.after(0, lambda: self.messagebox.showerror('Kula World Launcher', msg))
             finally:
                 self.busy = False
 
@@ -321,7 +343,7 @@ class LauncherUI:
         while not self.q.empty():
             line = self.q.get()
             self.log_lines = (self.log_lines + [line])[-3000:]
-            if self.busy and line and not line.startswith(('>', ' ')) and len(line) < 140:
+            if self.busy and line and not line.startswith(('>', ' ', 'FEHLER')) and len(line) < 140:
                 self.status = (line, TEXT)
             if self.log_win and self.log_win.winfo_exists():
                 self.log_win.txt.insert('end', line + '\n')
@@ -356,6 +378,7 @@ class LauncherUI:
             if not (active and card.get('hover')):  # _hover owns the colour while the pointer is on it
                 c.itemconfig(card['btn'], fill=btn)
             c.itemconfig(card['btn_text'], fill=txt)
+            c.itemconfig(card['btn'], outline=TEXT if i == self.focus else '', width=2)
             c.itemconfig(card['badge'], fill='#123d3a' if done else '#222c58', outline=OK if done else CARD_LINE)
             c.itemconfig(card['num'], text='✓' if done else str(self.cards.index(card) + 1),
                          fill=OK if done else TEXT)

@@ -36,6 +36,7 @@ NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 RECOMP_DIR = os.path.join(ROOT, 'recomp')
 TOOLCHAIN_URL = ('https://github.com/RetroPortingToolKit/RetroPorting-Toolchains/releases/download/'
                  'v1.0.14/cmake-clang-v1-windows-x64.zip')
+TOOLCHAIN_SHA256 = '28da9742385e7ff875b3d9311e8ed89dbdc84f27b6ecba2bc0d0acc11f6d2b4d'
 TOOLCHAIN_DIR = os.path.join(RECOMP_DIR, 'toolchain')
 PSXRECOMP_URL = 'https://github.com/RetroPortingToolKit/psxrecomp.git'
 PSXRECOMP_SHA = 'e49a2b82f3686e29c408fb6fa73b2b43e5a082b4'
@@ -107,7 +108,7 @@ def run(cmd, log, cwd=ROOT, env=None):
         p = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                              text=True, encoding='utf-8', errors='replace', creationflags=NO_WINDOW)
     except FileNotFoundError:
-        raise LauncherError(f'Programm nicht gefunden: {cmd[0]}')
+        raise LauncherError(f'Programm nicht gefunden: {cmd[0]}') from None
     last = []
     for line in p.stdout:
         line = line.rstrip()
@@ -145,7 +146,7 @@ def step_select_image(image, log):
     try:
         exe = disc_image.read_file(bin_path, EXE_NAME)
     except (ValueError, FileNotFoundError) as e:
-        raise LauncherError(f'Kein Kula-World-Image ({e}).')
+        raise LauncherError(f'Kein Kula-World-Image ({e}).') from e
     sha = hashlib.sha1(exe).hexdigest()
     if sha != EXE_SHA1:
         raise LauncherError(f'{EXE_NAME} hat SHA1 {sha}.\nErwartet wird die PAL-Version '
@@ -164,14 +165,19 @@ def ensure_toolchain(log):
     os.makedirs(RECOMP_DIR, exist_ok=True)
     zpath = os.path.join(RECOMP_DIR, 'toolchain.zip')
     log('Lade Compiler-Toolchain (~200 MB, einmalig) …')
-    with urllib.request.urlopen(TOOLCHAIN_URL) as r, open(zpath, 'wb') as f:
+    digest = hashlib.sha256()
+    with urllib.request.urlopen(TOOLCHAIN_URL) as r, open(zpath, 'wb') as f:  # noqa: S310 (fixed https URL)
         total, done, step = int(r.headers.get('Content-Length') or 0), 0, 0
         while chunk := r.read(1 << 20):
             f.write(chunk)
+            digest.update(chunk)
             done += len(chunk)
             if total and done * 10 // total > step:
                 step = done * 10 // total
                 log(f'Toolchain: {step * 10} %')
+    if digest.hexdigest() != TOOLCHAIN_SHA256:
+        os.remove(zpath)
+        raise LauncherError('Die geladene Toolchain hat eine falsche Prüfsumme. Bitte erneut versuchen.')
     log('Entpacke Toolchain …')
     tmp = TOOLCHAIN_DIR + '.tmp'
     shutil.rmtree(tmp, ignore_errors=True)

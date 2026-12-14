@@ -15,3 +15,5 @@ KulaWorldLauncher.exe
 recomp/
 sces_010.00.ld
 reloc_addrs.txt
+.pytest_cache/
+.ruff_cache/
