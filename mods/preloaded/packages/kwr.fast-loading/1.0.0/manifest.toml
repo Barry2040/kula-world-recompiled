@@ -1,0 +1,33 @@
+format_version = 5
+id = "kwr.fast-loading"
+version = "1.0.0"
+name = "Fast Loading"
+author = "Kula World Recompiled"
+description = "Shortens loading screens."
+license = "MIT"
+resolver = "declarative"
+save_compatibility = "shared"
+
+[[target]]
+game_id = "SCES-01000"
+
+[[feature]]
+id = "fast-loading"
+name = "Fast Loading"
+description = "Runs loading screens faster. The game itself sees normal disc timing, so gameplay is unchanged."
+group = "Loading"
+default_enabled = false
+
+[[option]]
+feature = "fast-loading"
+id = "multiplier"
+label = "Speed"
+type = "integer"
+min = 2
+max = 16
+step = 1
+default = 8
+
+[[plugin]]
+feature = "fast-loading"
+id = "kwr.fast-loading"

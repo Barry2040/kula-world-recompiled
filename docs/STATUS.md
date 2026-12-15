@@ -50,4 +50,8 @@ Nicht geprüft: „Load Game“ mit eingeschalteter Mod (braucht einen Spielstan
   Vollbild-Himmels) läuft, im Spiel geprüft. Am Rand fehlen Himmels-Polygone: Cull-Stellen des Spiels finden
   und als `[[widescreen.cull.keep]]` / `[[widescreen.cull.sxy]]` in game.toml eintragen. Das braucht
   `title.py` zum Neu-Generieren (für Claude blockiert).
-- Schnellere Ladezeiten: `psx.enhancement.cd-speed` wird im Release-Build vom Framework ausgeschlossen.
+- Schnellere Ladezeiten: erledigt als eigene Mod `kwr.fast-loading` (`psx_mod_set_load_acceleration`, nur Host-Takt
+  während CD-Ladephasen, Guest-Timing unverändert). Boot bis Titelbild 13 s auf 9 s bei 8× gemessen. Die
+  eingebauten psxrecomp-Mods `cd-speed`/`fast-loading` schließt der Release-Build aus, eigene Pakete nicht.
+  Echtes schnelleres Disc-Timing (`psx_mod_set_disc_speed`) bewusst nicht genutzt: verändert, wann das Spiel
+  CD-Interrupts bekommt, und kann Timing-Fehler im Spiel auslösen.
