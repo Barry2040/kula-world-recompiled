@@ -5,7 +5,9 @@ Dieses Repo enthält keine Spieldaten; `src/main.c` enthält nur einige wenige i
 
 ## Spielen
 
-1. `Kula-Launcher.bat` starten (braucht Python 3) oder `KulaWorldLauncher.exe` selbst bauen (siehe unten) und in einen leeren Ordner legen.
+1. [`KulaWorldLauncher.exe` herunterladen](https://github.com/Barry2040/kula-world-recompiled/releases/latest/download/KulaWorldLauncher.exe),
+   in einen leeren Ordner legen und starten. Python oder ein Compiler müssen nicht installiert sein.
+   Die exe ist nicht signiert, Windows SmartScreen kann deshalb beim ersten Start warnen.
 2. **Disc-Image**: die `.cue` deines eigenen Dumps wählen (die `.bin` liegt daneben). Geprüft wird
    `SCES_010.00` per SHA1 (`1f3aebfc8f5f6da368915eaa02f1b3ff1249d299`, PAL); andere Versionen werden abgelehnt.
 3. **Bauen**: lädt einmalig die Compiler-Toolchain (~200 MB, RetroPorting-Toolchains v1.0.14) und
