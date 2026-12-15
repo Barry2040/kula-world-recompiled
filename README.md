@@ -24,6 +24,8 @@ Welt (1–10) und einem Level (1–15) beginnen. Load Game und Time Trial bleibe
 Am äußeren Rand kann der Himmel Lücken haben.
 **Fast Loading** unter Mods → Loading lässt Ladephasen schneller ablaufen (2–16×, Standard 8×). Das Spiel selbst
 sieht normales Disc-Timing, das Gameplay bleibt gleich. Boot bis zum Titelbild: etwa 13 s ohne, 9 s mit 8×.
+**Detail Distance** unter Mods → Display: ferne Würfel behalten ihre Textur und ferne Gegenstände ihr volles Modell
+länger (100–300 %, Standard 200 %). Die kurze Unschärfe beim Drehen bleibt. Wirkt ab dem nächsten Weltladen.
 
 Voraussetzung: Windows 10/11 x64 und [Git](https://git-scm.com/) (`winget install Git.Git`).
 Ohne Oberfläche: `KulaWorldLauncher.exe --cli "Pfad\zum\Spiel.cue" [--play]` (Ausgabe in `launcher-cli.log`).

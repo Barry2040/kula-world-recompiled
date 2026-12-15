@@ -79,7 +79,8 @@ def test_play_without_build(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize('pkg_id, source', [('kwr.start-level', 'kwr_start_level.c'),
                                              ('kwr.widescreen', 'kwr_widescreen.c'),
-                                             ('kwr.fast-loading', 'kwr_fast_loading.c')])
+                                             ('kwr.fast-loading', 'kwr_fast_loading.c'),
+                                             ('kwr.detail-distance', 'kwr_detail_distance.c')])
 def test_shipped_mods_are_wired(pkg_id, source):
     import tomllib
     pkg = os.path.join(launcher.MODS_DIR, 'preloaded', 'packages', pkg_id, '1.0.0', 'manifest.toml')

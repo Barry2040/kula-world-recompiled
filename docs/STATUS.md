@@ -43,6 +43,19 @@ Anforderung, die „Load Game“ stellt. main lädt die Weltdatei dann vor dem L
 
 Nicht geprüft: „Load Game“ mit eingeschalteter Mod (braucht einen Spielstand auf der Memory Card).
 
+## Detail Distance (fertig)
+
+Mod `kwr.detail-distance`, zwei Funktions-Overrides:
+
+- `func_000263F8` (baut nach jedem Weltladen die 9×7-LOD-Tabelle `0x000D0430` aus den 7 Distanzen der TGI bei
+  `tgi+0x110`, Zeiger `0x000A52F0`): vorher die TGI-Werte skalieren. Phase 0 = Normalwert, Phasen 1–8 blenden beim
+  Drehen auf feste kürzere Werte (`0x000A2CD8`, Prozente `0x000A2CF4`). Welt 1 normal: `90 70 40 20 80 60 40`.
+- `func_000431B8` (einziger Aufruf direkt nach dem Setzen des Primitiv-Zeigers `0x000A4CEC` bei `0x412B8`):
+  Zeiger auf eine eigene GPU-DMA-Arena (`psx_mod_alloc_gpu_dma_memory`, 2 × 256 KB) umlegen. Grund: Spiel-Puffer
+  ist 48 KB je Display-Puffer ab `0x179000` ohne Überlaufschutz. Gemessene Spitze (Max `0x000A2CBC`): Welt 1
+  8,6 → 23 KB, Welt 5 19 → 40 KB, Welt 10 32 → 66 KB bei 100 → 300 %. Welt 10 bei 300 % stürzte ohne Arena ab,
+  mit Arena stabil. `0x000A2CB8`/`0x000A2CBC` (Verbrauchs-Statistik) sind mit Arena bedeutungslos, nur dort gelesen.
+
 ## Weitere Ideen (eigene Umsetzung nötig)
 
 - Breitbild-Lücken am Himmel beheben: Mod `kwr.widescreen` (Plugin: `psx_mod_set_fixed_display_aspect(16, 9)`

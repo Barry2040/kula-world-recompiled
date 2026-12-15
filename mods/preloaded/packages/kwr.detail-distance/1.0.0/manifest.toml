@@ -1,0 +1,33 @@
+format_version = 5
+id = "kwr.detail-distance"
+version = "1.0.0"
+name = "Detail Distance"
+author = "Kula World Recompiled"
+description = "Keeps far cubes and items detailed."
+license = "MIT"
+resolver = "declarative"
+save_compatibility = "shared"
+
+[[target]]
+game_id = "SCES-01000"
+
+[[feature]]
+id = "detail-distance"
+name = "Detail Distance"
+description = "Far cubes keep their texture and far items their full model for longer. The short blur while turning stays. Takes effect at the next world load."
+group = "Display"
+default_enabled = false
+
+[[option]]
+feature = "detail-distance"
+id = "distance"
+label = "Distance (%)"
+type = "integer"
+min = 100
+max = 300
+step = 25
+default = 200
+
+[[plugin]]
+feature = "detail-distance"
+id = "kwr.detail-distance"
