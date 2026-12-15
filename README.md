@@ -17,6 +17,10 @@ Gegenüber der PlayStation stellt der Launcher ein: kein Polygon-Wackeln (PGXP),
 40-%-Totzone am Analogstick (sonst lenkt ein leicht schräger Druck die Kugel). Im Spiel-Launcher von psxrecomp
 lassen sich Auflösung, Steuerung, Memory Cards und Mods weiter einstellen.
 
+Eigene Mod, im Spiel-Launcher unter Mods → Gameplay: **Start Level** lässt „Arcade“ in einer frei gewählten
+Welt (1–10) und einem Level (1–15) beginnen. Load Game und Time Trial bleiben unverändert. Quelle:
+`mods/` (Manifest plus ein kleines C-Plugin, das das 1-Spieler-Menü umschließt).
+
 Voraussetzung: Windows 10/11 x64 und [Git](https://git-scm.com/) (`winget install Git.Git`).
 Ohne Oberfläche: `KulaWorldLauncher.exe --cli "Pfad\zum\Spiel.cue" [--play]` (Ausgabe in `launcher-cli.log`).
 
@@ -137,7 +141,7 @@ exe neu bauen (PyInstaller, einmalig `pip install pyinstaller`):
 
 ```powershell
 python launcher_ui.py --ico assets\kula.ico
-python -m PyInstaller --noconfirm --onefile --windowed --name KulaWorldLauncher --icon "$PWD\assets\kula.ico" --paths "$PWD\tools" --hidden-import launcher_ui --workpath .pyinstaller\work --specpath .pyinstaller --distpath .pyinstaller\dist launcher.py
+python -m PyInstaller --noconfirm --onefile --windowed --name KulaWorldLauncher --icon "$PWD\assets\kula.ico" --paths "$PWD\tools" --add-data "$PWD\mods;mods" --hidden-import launcher_ui --workpath .pyinstaller\work --specpath .pyinstaller --distpath .pyinstaller\dist launcher.py
 Copy-Item .pyinstaller\dist\KulaWorldLauncher.exe .
 ```
 

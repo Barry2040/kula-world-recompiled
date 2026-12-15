@@ -1,6 +1,6 @@
 # Stand und nächste Schritte
 
-Stand: 2026-12-14
+Stand: 2026-12-15
 
 ## Läuft
 
@@ -16,25 +16,32 @@ Stand: 2026-12-14
 - `title.py add/build` und der Launcher-Komplettlauf werden in Claude Code vom Auto-Modus blockiert;
   sie laufen nur, wenn der Nutzer sie selbst startet. `cmake --build build/release` im Projekt geht.
 
-## Level-Auswahl (in Arbeit)
+## Level-Auswahl (fertig)
 
-Ziel: eigene declarative Mod (psxrecomp `[[patch]]` mit `replace_from` aus einer Launcher-Option), kein Fremdcode.
+Mod `kwr.start-level` in `mods/`: Manifest (Optionen World 1–10, Level 1–15) plus Plugin
+`mods/src/kwr_start_level.c`. Der Launcher kopiert `mods/` ins Projekt, das CMakeLists bindet `mods/src/*.c` ein.
+Im Spiel geprüft: Welt 3 / Level 5 und Welt 10 / Level 15 starten über Arcade richtig.
 
-Befunde aus dem eigenen asm (`asm/nonmatchings/main/func_00040ED8.s`) und Variablennamen aus dezgeg/kula-world-decomp:
+Warum ein Plugin und kein `[[patch]]`: psxrecomp übersetzt den Code statisch. Ein RAM-Patch mitten in einer
+Funktion (getestet an `0x42554`/`0x42584`) ändert nichts, weil die übersetzte Funktion den alten Befehl fest
+enthält. Ein Funktions-Override über den Dispatcher greift dagegen ohne Neu-Generierung.
 
-| Name | Adresse | gp-Offset (gp = 0x000A29E0) |
-|---|---|---|
-| curLevel | 0x000A2EA0 | 0x4C0 |
-| curWorld | 0x000A2EA4 | 0x4C4 |
-| curWorld2 | 0x000A2EA8 | 0x4C8 |
-| gameMode | 0x000A2E48 | |
+Ablauf: Override auf SinglePlayerMenu (`0x000491A8`, Prolog `addiu $sp,$sp,-0x30` als Schutz). Ruft das Original
+auf. Wechselt der Spielzustand dabei von Menü auf Spielen (gameMode 0, ohne Ladeanforderung, also Arcade),
+setzt es curWorld/curLevel sowie loadNewWorld = 1 und skipNextLoad = (Welt bereits geladen). Das ist dieselbe
+Anforderung, die „Load Game“ stellt. main lädt die Weltdatei dann vor dem Levelstart (`0x40AC0`–`0x40BC0`).
 
-- `0x00042554`: `sw $zero, 0x4C0($gp)` setzt curLevel beim Weg ins Hauptmenü auf 0.
-- `0x00042584`: `sw $zero, 0x4C4($gp)` setzt curWorld bedingt auf 0.
-- DecideNextLevel (`0x00042B38`): `0x42D00`/`0x42D08` erhöhen beide; `0x42D3C` vergleicht mit 10 (`slti 0xA`).
-  Welcher der beiden Zähler die Welt (0–9) und welcher das Level in der Welt (0–14) ist, ist noch nicht empirisch geprüft.
-- Offen: Patch-Variante für einen Startwert (z. B. `addiu $at, $zero, N` + `sw $at, off($gp)` über zwei Befehle,
-  geschützt durch `expected`), dann im Spiel prüfen. Gepatchter Code läuft über den Dirty-RAM-Interpreter.
+| Name | Adresse |
+|---|---|
+| gameMode | 0x000A2E48 |
+| curLevel (Level in der Welt, 0–14) | 0x000A2EA0 |
+| curWorld (0–9) | 0x000A2EA4 |
+| curWorld2 (geladene Welt) | 0x000A2EA8 |
+| loadNewWorld | 0x000A2EAC |
+| skipNextLoad | 0x000A2EB0 |
+| Spielzustand (0 Menü, 1 Spiel) | 0x000A2EC0 |
+
+Nicht geprüft: „Load Game“ mit eingeschalteter Mod (braucht einen Spielstand auf der Memory Card).
 
 ## Weitere Ideen (eigene Umsetzung nötig)
 

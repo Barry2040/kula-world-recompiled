@@ -58,7 +58,12 @@ include("${PSXRECOMP_ROOT}/cmake/PsxTitle.cmake")
 set(PSXT_BIOS_STEMS OpenBIOS)
 set(PSXRECOMP_BIOS_STEMS OpenBIOS CACHE STRING "Precompiled BIOS backends" FORCE)
 psxrecomp_add_title()
+# our own mods (mods/src/*.c), switched on in the game launcher's Mods page
+file(GLOB KWR_MOD_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/mods/src/*.c")
+target_sources(psx-runtime PRIVATE ${KWR_MOD_SOURCES})
 """
+# mods/ of this repo (bundled into the frozen exe) is copied over the project's mods/
+MODS_DIR = os.path.join(getattr(sys, '_MEIPASS', ROOT), 'mods')
 NATIVE_EXE_NAME = 'Kula_World__EU_.exe'
 
 # decomp (developer) build
@@ -251,6 +256,7 @@ def step_build_native(log):
 
     with open(os.path.join(proj, 'CMakeLists.txt'), 'w', encoding='utf-8', newline='\n') as f:
         f.write(TITLE_CMAKELISTS)
+    shutil.copytree(MODS_DIR, os.path.join(proj, 'mods'), dirs_exist_ok=True)
 
     patch_game_toml(os.path.join(proj, 'game.toml'))
 

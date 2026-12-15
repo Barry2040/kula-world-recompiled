@@ -1,0 +1,43 @@
+format_version = 5
+id = "kwr.start-level"
+version = "1.0.0"
+name = "Start Level"
+author = "Kula World Recompiled"
+description = "Starts new games in the world and level you pick."
+license = "MIT"
+resolver = "declarative"
+save_compatibility = "shared"
+
+[[target]]
+game_id = "SCES-01000"
+
+[[feature]]
+id = "start-level"
+name = "Start Level"
+description = "New games start in the chosen world and level instead of world 1, level 1. Load Game and Time Trial are unchanged."
+group = "Gameplay"
+default_enabled = false
+
+[[option]]
+feature = "start-level"
+id = "world"
+label = "World"
+type = "integer"
+min = 1
+max = 10
+step = 1
+default = 1
+
+[[option]]
+feature = "start-level"
+id = "level"
+label = "Level"
+type = "integer"
+min = 1
+max = 15
+step = 1
+default = 1
+
+[[plugin]]
+feature = "start-level"
+id = "kwr.start-level"
