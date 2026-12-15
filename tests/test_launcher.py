@@ -1,5 +1,6 @@
 """Launcher logic that needs no game data. Run: python -m pytest tests"""
 import os
+import subprocess
 import sys
 
 import pytest
@@ -75,6 +76,32 @@ def test_play_without_build(tmp_path, monkeypatch):
     monkeypatch.setattr(launcher, 'RECOMP_DIR', str(tmp_path / 'recomp'))
     with pytest.raises(launcher.LauncherError, match='Bauen'):
         launcher.step_play(print)
+
+
+def test_install_theme_patches_once(tmp_path):
+    ui = tmp_path / 'recomp-ui'
+    ui.mkdir()
+    subprocess.run(['git', 'init', '-q', str(ui)], check=True)
+    # the smallest file the patch fits on: its own context and removed lines, at the right line numbers
+    with open(launcher.UI_PATCH, encoding='utf-8') as f:
+        patch = f.read().splitlines()
+    name = next(l[6:] for l in patch if l.startswith('--- a/'))
+    old, pos = {}, 0
+    for line in patch:
+        if line.startswith('@@'):
+            pos = int(line.split()[1][1:].split(',')[0])
+        elif pos and line[:1] in (' ', '-'):
+            old[pos] = line[1:]
+            pos += 1
+    target = ui / name
+    target.parent.mkdir(parents=True)
+    target.write_text('\n'.join(old.get(i, '') for i in range(1, max(old) + 1)) + '\n', encoding='utf-8')
+    launcher.install_theme(str(tmp_path), print, None)
+    once = target.read_text(encoding='utf-8')
+    launcher.install_theme(str(tmp_path), print, None)
+    assert 'backdrop_game.png' in once and target.read_text(encoding='utf-8') == once
+    for art in ('assets/theme_game.ini', 'assets/img/backdrop_game.png', 'assets/img/boxart.tga', 'kula.ico'):
+        assert (tmp_path / 'theme' / art).is_file()
 
 
 @pytest.mark.parametrize('pkg_id, source', [('kwr.start-level', 'kwr_start_level.c'),

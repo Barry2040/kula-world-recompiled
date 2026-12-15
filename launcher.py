@@ -57,13 +57,20 @@ set(PSXRECOMP_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/psxrecomp" CACHE PATH "Shared en
 include("${PSXRECOMP_ROOT}/cmake/PsxTitle.cmake")
 set(PSXT_BIOS_STEMS OpenBIOS)
 set(PSXRECOMP_BIOS_STEMS OpenBIOS CACHE STRING "Precompiled BIOS backends" FORCE)
+# our desert look (theme/) for the game launcher: colours, cover, backdrop, icon
+set(PSXT_LAUNCHER_ART theme)
+set(PSXT_COVER theme/assets/img/boxart.tga)
+set(PSXT_ICON theme/kula.ico)
 psxrecomp_add_title()
 # our own mods (mods/src/*.c), switched on in the game launcher's Mods page
 file(GLOB KWR_MOD_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/mods/src/*.c")
 target_sources(psx-runtime PRIVATE ${KWR_MOD_SOURCES})
 """
-# mods/ of this repo (bundled into the frozen exe) is copied over the project's mods/
-MODS_DIR = os.path.join(getattr(sys, '_MEIPASS', ROOT), 'mods')
+RES_DIR = getattr(sys, '_MEIPASS', ROOT)  # files of this repo that are bundled into the frozen exe
+# mods/ and theme/ of this repo are copied over the project's folders of the same name
+MODS_DIR = os.path.join(RES_DIR, 'mods')
+THEME_DIR = os.path.join(RES_DIR, 'theme')
+UI_PATCH = os.path.join(RES_DIR, 'patches', 'recomp-ui-backdrop.patch')  # lets theme/ bring a window backdrop
 NATIVE_EXE_NAME = 'Kula_World__EU_.exe'
 
 # decomp (developer) build
@@ -231,6 +238,15 @@ def patch_game_toml(path, settings=GAME_TOML_SETTINGS):
         f.write('\n'.join(lines))
 
 
+def install_theme(proj, log, env):
+    """Copy theme/ into the project and patch the pinned recomp-ui once."""
+    shutil.copytree(THEME_DIR, os.path.join(proj, 'theme'), dirs_exist_ok=True)
+    apply = ['git', '-C', os.path.join(proj, 'recomp-ui'), 'apply', '--ignore-whitespace']
+    if subprocess.run(apply + ['--reverse', '--check', UI_PATCH], env=env, capture_output=True,
+                      creationflags=NO_WINDOW).returncode:  # not reversible = not applied yet
+        run(apply + [UI_PATCH], log, env=env)
+
+
 def step_build_native(log):
     image = verified_image()
     if not image:
@@ -257,6 +273,7 @@ def step_build_native(log):
     with open(os.path.join(proj, 'CMakeLists.txt'), 'w', encoding='utf-8', newline='\n') as f:
         f.write(TITLE_CMAKELISTS)
     shutil.copytree(MODS_DIR, os.path.join(proj, 'mods'), dirs_exist_ok=True)
+    install_theme(proj, log, env)
 
     patch_game_toml(os.path.join(proj, 'game.toml'))
 

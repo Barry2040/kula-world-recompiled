@@ -1,11 +1,11 @@
 # Kula World Recompiled
 
 Kula World (PS1, EU, SCES-01000) als native Windows-exe – gebaut aus deiner eigenen Disc.
-Dieses Repo enthält keine Spieldaten und keinen Spielcode. Der Launcher erzeugt alles auf deinem PC aus deinem Dump.
+Dieses Repo enthält keine Spieldaten; `src/main.c` enthält nur einige wenige in C nachgebaute Funktionen. Der Launcher erzeugt alles auf deinem PC aus deinem Dump.
 
 ## Spielen
 
-1. `KulaWorldLauncher.exe` aus den Releases in einen leeren Ordner legen und starten.
+1. `Kula-Launcher.bat` starten (braucht Python 3) oder `KulaWorldLauncher.exe` selbst bauen (siehe unten) und in einen leeren Ordner legen.
 2. **Disc-Image**: die `.cue` deines eigenen Dumps wählen (die `.bin` liegt daneben). Geprüft wird
    `SCES_010.00` per SHA1 (`1f3aebfc8f5f6da368915eaa02f1b3ff1249d299`, PAL); andere Versionen werden abgelehnt.
 3. **Bauen**: lädt einmalig die Compiler-Toolchain (~200 MB, RetroPorting-Toolchains v1.0.14) und
@@ -36,7 +36,7 @@ Ohne Oberfläche: `KulaWorldLauncher.exe --cli "Pfad\zum\Spiel.cue" [--play]` (A
   Dieses Projekt ist inoffiziell und steht in keiner Verbindung zu ihnen. Nutze nur einen Dump deiner eigenen Disc.
 - psxrecomp steht unter der PolyForm Noncommercial License 1.0.0. Es wird nicht mitgeliefert, sondern beim Bauen
   geladen; die gebaute exe enthält dessen Runtime und darf deshalb nur nichtkommerziell genutzt werden.
-- Die Grafiken des Launchers (Kugel, Plattform, Icon) werden vom Code selbst erzeugt; es werden keine Spielgrafiken verwendet.
+- Die Grafiken beider Launcher (Wüste, Kugel, Icon) rechnet `tools/make_art.py` selbst; es werden keine Spielgrafiken verwendet.
 
 ### Verwandtes Projekt
 
@@ -86,7 +86,7 @@ späteren echten PC-Port ist. Alles Weitere in diesem Abschnitt betrifft nur Ent
 
 ```powershell
 $env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot"
-& "C:\Users\leonw\tools\ghidra_12.1.4_PUBLIC\support\analyzeHeadless.bat" ghidra kula -process SCES_010.00 -noanalysis -scriptPath tools\ghidra_scripts -postScript FuncStats.java ghidra\functions.tsv
+& "$HOME\tools\ghidra_12.1.4_PUBLIC\support\analyzeHeadless.bat" ghidra kula -process SCES_010.00 -noanalysis -scriptPath tools\ghidra_scripts -postScript FuncStats.java ghidra\functions.tsv
 ```
 
 ## Matching-Build (splat + Docker) – Stand: MATCH
@@ -138,16 +138,18 @@ Funktion nach C bringen: `INCLUDE_ASM`-Zeile in `src/main.c` durch C ersetzen, `
   `title.py add` legt das psxrecomp-Projekt unter `recomp/kula-world/` an; danach ersetzt der Launcher dessen
   `CMakeLists.txt`, damit nur OpenBIOS gebaut wird (psxrecomp verlangt im Release-Modus sonst eine Sony-BIOS `SCPH1001.BIN`).
   `launcher.json` kann mit `recomp_project` auf ein vorhandenes Projekt zeigen.
-- `launcher_ui.py`: Oberfläche (nur tkinter) – rollende, selbst gerenderte Kugel auf einer Iso-Plattform,
-  drei Schritt-Karten, nur der nächste Schritt ist farbig hervorgehoben.
+- `launcher_ui.py`: Oberfläche (nur tkinter) – Wüstenszene `assets/scene.png`, die Kugel rollt, solange gearbeitet wird,
+  Tastaturbedienung.
+- `theme/` + `patches/recomp-ui-backdrop.patch`: Wüstenlook des Spiel-Launchers (Farben, Cover, Hintergrund, Icon).
+  Der Launcher kopiert `theme/` ins Projekt und patcht das gepinnte recomp-ui einmalig.
 - Decomp-Matching-Build über den Launcher: `python launcher.py --decomp "Pfad\zum\Spiel.cue"`
   (braucht Python mit `pip install "splat64[mips]"` und Docker Desktop).
 
 exe neu bauen (PyInstaller, einmalig `pip install pyinstaller`):
 
 ```powershell
-python launcher_ui.py --ico assets\kula.ico
-python -m PyInstaller --noconfirm --onefile --windowed --name KulaWorldLauncher --icon "$PWD\assets\kula.ico" --paths "$PWD\tools" --add-data "$PWD\mods;mods" --hidden-import launcher_ui --workpath .pyinstaller\work --specpath .pyinstaller --distpath .pyinstaller\dist launcher.py
+python tools\make_art.py   # nur nach Änderungen an den Grafiken (braucht numpy und Pillow)
+python -m PyInstaller --noconfirm --onefile --windowed --name KulaWorldLauncher --icon "$PWD\theme\kula.ico" --paths "$PWD\tools" --add-data "$PWD\mods;mods" --add-data "$PWD\theme;theme" --add-data "$PWD\patches;patches" --add-data "$PWD\assets\scene.png;assets" --hidden-import launcher_ui --workpath .pyinstaller\work --specpath .pyinstaller --distpath .pyinstaller\dist launcher.py
 Copy-Item .pyinstaller\dist\KulaWorldLauncher.exe .
 ```
 

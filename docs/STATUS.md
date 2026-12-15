@@ -11,6 +11,12 @@ Stand: 2026-12-15
   Tastaturbedienung (Tab, Enter, Leertaste), Fehler-, Lade- und Leerzustand geprüft (Screenshots).
 - Tests: `python -m pytest tests` (Launcher-Logik ohne Spieldaten), `python tools/disc_image.py <bin>` (EDC/ECC).
 
+## Wüstenlook (fertig)
+
+Eigene Grafiken aus `tools/make_art.py`, beide Launcher mit denselben Farben. Im Spiel-Launcher laufen Farben, Cover,
+Marke und Icon über die Haken von recomp-ui/psxrecomp (`theme/`); nur Fensterhintergrund, Tab-Farben und das Abschalten
+von Leuchteffekten brauchen `patches/recomp-ui-backdrop.patch`. Bei neuem `RECOMP_UI_SHA` den Patch neu erzeugen.
+
 ## Nicht automatisch prüfbar
 
 - `title.py add/build` und der Launcher-Komplettlauf werden in Claude Code vom Auto-Modus blockiert;

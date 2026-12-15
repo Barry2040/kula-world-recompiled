@@ -1,0 +1,111 @@
+diff --git a/src/common/backends/imgui/launcher_imgui.cpp b/src/common/backends/imgui/launcher_imgui.cpp
+index c60cb3c..dc5d9a3 100644
+--- a/src/common/backends/imgui/launcher_imgui.cpp
++++ b/src/common/backends/imgui/launcher_imgui.cpp
+@@ -399,6 +399,9 @@ bool download_icon_button(const char* id, float side, bool enabled,
+ LauncherTexture g_type_art[LNG_PORT_TYPE_MAX];
+ LauncherTexture g_boxart, g_pad, g_pad_analog, g_pad_digital, g_brand, g_memcard, g_fixed_controller;
+ LauncherTexture g_source_boxart;
++// A game's own window backdrop (assets/img/backdrop_game.png). With one, the
++// chrome stays flat: no neon glow, no letter-spaced headings.
++LauncherTexture g_backdrop;
+ std::string g_source_boxart_path;
+ /* Native-save operations borrow the provider through the same owned worker
+  * used for Mods preparation. No model or UI pointer crosses into the job. */
+@@ -1754,6 +1757,20 @@ static void apply_theme_style(const LauncherTheme& th) {
+     style.Colors[ImGuiCol_ScrollbarBg]     = col(th.panel);
+     style.Colors[ImGuiCol_ScrollbarGrab]   = col(th.border);
+     style.Colors[ImGuiCol_ScrollbarGrabHovered] = col(th.control_hovered);
++    // Left unset these stay ImGui's stock blue / dark grey.
++    style.Colors[ImGuiCol_Tab]             = col(th.control);
++    style.Colors[ImGuiCol_TabHovered]      = col(th.control_hovered);
++    style.Colors[ImGuiCol_TabSelected]     = col(th.panel);
++    style.Colors[ImGuiCol_TabSelectedOverline] = col(th.accent);
++    style.Colors[ImGuiCol_TabDimmed]       = col(th.control);
++    style.Colors[ImGuiCol_TabDimmedSelected] = col(th.panel);
++    style.Colors[ImGuiCol_TitleBg]         = col(th.control);
++    style.Colors[ImGuiCol_TitleBgActive]   = col(th.control_hovered);
++    style.Colors[ImGuiCol_SliderGrab]      = col(th.accent);
++    style.Colors[ImGuiCol_SliderGrabActive] = col(th.accent);
++    style.Colors[ImGuiCol_PlotHistogram]   = col(th.accent);
++    style.Colors[ImGuiCol_TableHeaderBg]   = col(th.control);
++    style.Colors[ImGuiCol_TextSelectedBg]  = ImVec4(th.accent.r, th.accent.g, th.accent.b, 0.30f);
+     // Gamepad/keyboard focus ring: bright cyan so a Deck user always sees where
+     // they are. NavCursor is the 1.91.4+ name; older ImGui (e.g. an rt64 host on
+     // 1.90.x) calls the same slot NavHighlight.
+@@ -1775,6 +1792,14 @@ ImU32 imcol(const LngColor& c, float a = 1.0f) {
+ void draw_crt_background(ImVec2 origin, ImVec2 size) {
+     const LauncherTheme& th = *g_th;
+     ImDrawList* bg = ImGui::GetBackgroundDrawList();
++    if (g_backdrop.id && g_backdrop.w > 0 && g_backdrop.h > 0 && size.x > 0 && size.y > 0) {
++        // Cover the window, crop the overhang evenly.
++        const float s = std::max(size.x / g_backdrop.w, size.y / g_backdrop.h);
++        const float u = size.x / (g_backdrop.w * s) * 0.5f, v = size.y / (g_backdrop.h * s) * 0.5f;
++        bg->AddImage(tid(g_backdrop), origin, ImVec2(origin.x + size.x, origin.y + size.y),
++                     ImVec2(0.5f - u, 0.5f - v), ImVec2(0.5f + u, 0.5f + v));
++        return;
++    }
+     if (th.background_style == 2) {
+         draw_gamecube_background(bg,origin,size,ImGui::GetTime());
+         return;
+@@ -1840,6 +1865,7 @@ void draw_crt_background(ImVec2 origin, ImVec2 size) {
+ // Neon glow: concentric rounded rects fading outward behind [min,max].
+ void glow_rect(ImDrawList* dl, ImVec2 mn, ImVec2 mx, float rounding,
+                const LngColor& c, float intensity, int layers = 5) {
++    if (g_backdrop.id) return;
+     for (int i = layers; i >= 1; --i) {
+         float grow = px(2.0f) * i;
+         float a = intensity * (0.10f) * (float)(layers - i + 1) / layers;
+@@ -1853,6 +1879,7 @@ void glow_rect(ImDrawList* dl, ImVec2 mn, ImVec2 mx, float rounding,
+ void grad_rect(ImDrawList* dl, ImVec2 mn, ImVec2 mx, float rounding,
+                const LngColor& top, const LngColor& bot) {
+     dl->AddRectFilled(mn, mx, imcol(bot), rounding);   // base (rounded)
++    if (g_backdrop.id) return;   // flat look: the overlay below would square off the corners
+     // overlay a gradient clipped to the rounded rect via a slightly-inset fill
+     dl->PushClipRect(mn, mx, true);
+     dl->AddRectFilledMultiColor(mn, mx, imcol(top), imcol(top), imcol(bot), imcol(bot));
+@@ -1949,7 +1976,7 @@ void eyebrow_tracked(const char* s) {
+     for (const char* q = s; *q; ++q) {
+         buf[0] = *q;
+         dl->AddText(ImVec2(x, p.y), c, buf);
+-        x += ImGui::CalcTextSize(buf).x + px(2.2f);
++        x += ImGui::CalcTextSize(buf).x + (g_backdrop.id ? 0.0f : px(2.2f));
+     }
+     ImGui::Dummy(ImVec2(x - p.x, h));
+     ImGui::Spacing();
+@@ -2667,7 +2694,8 @@ void draw_artwork_gallery(LauncherModel* m,float height,float width) {
+         const auto size=launcher_artwork::fit(float(t.w),float(t.h),maxw,maxh);
+         ImGui::SetCursorPosX(ImGui::GetCursorPosX()+(maxw-size.w)*0.5f);
+         const auto p=ImGui::GetCursorScreenPos();
+-        ImGui::GetWindowDrawList()->AddImage(tid(t),p,ImVec2(p.x+size.w,p.y+size.h));
++        ImGui::GetWindowDrawList()->AddImageRounded(tid(t),p,ImVec2(p.x+size.w,p.y+size.h),ImVec2(0,0),ImVec2(1,1),
++                                                    IM_COL32_WHITE,g_backdrop.id?px(8.0f):0.0f);
+         return ImGui::InvisibleButton(id,ImVec2(size.w,size.h));
+     };
+     const bool custom=!g_artwork.textures.empty();
+@@ -17766,7 +17794,8 @@ void draw_ui(LauncherModel* m, const LauncherTheme& th, int logical_w, int logic
+         ImVec2 u = ImGui::GetCursorScreenPos();
+         float fw = ImGui::GetContentRegionAvail().x;
+         ImDrawList* dl = ImGui::GetWindowDrawList();
+-        dl->AddRectFilledMultiColor(u, ImVec2(u.x + fw, u.y + px(2.0f)),
++        if (g_backdrop.id) dl->AddRectFilled(u, ImVec2(u.x + fw, u.y + px(1.0f)), imcol(th.text, 0.25f));
++        else dl->AddRectFilledMultiColor(u, ImVec2(u.x + fw, u.y + px(2.0f)),
+             imcol(th.accent2, 0.9f), imcol(th.accent2, 0.15f),
+             imcol(th.accent2, 0.15f), imcol(th.accent2, 0.9f));
+         glow_rect(dl, u, ImVec2(u.x + fw*0.5f, u.y + px(2.0f)), 0, th.accent2, 0.5f, 3);
+@@ -18472,6 +18501,7 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
+                 asset((std::string("assets/img/") + kCartFiles[i]).c_str()).c_str());
+         // The Transfer Pak accessory itself (empty cart slot). NOT shipped:
+     }
++    g_backdrop      = launcher_texture_load(asset("assets/img/backdrop_game.png").c_str());
+     g_verdict_ok    = launcher_texture_load(asset("assets/img/verdict_ok.tga").c_str());
+     g_verdict_warn  = launcher_texture_load(asset("assets/img/verdict_warn.tga").c_str());
+     g_verdict_bad   = launcher_texture_load(asset("assets/img/verdict_bad.tga").c_str());
+@@ -18850,6 +18880,7 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
+     launcher_texture_free(&g_pad_analog);
+     launcher_texture_free(&g_pad_digital);
+     launcher_texture_free(&g_brand);
++    launcher_texture_free(&g_backdrop);
+     launcher_texture_free(&g_verdict_ok);
+     launcher_texture_free(&g_verdict_warn);
+     launcher_texture_free(&g_verdict_bad);

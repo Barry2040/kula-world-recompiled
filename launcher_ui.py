@@ -1,6 +1,6 @@
-"""Animated launcher window (tkinter only, no extra packages).
+"""Launcher window (tkinter only, no extra packages).
 
-All artwork is generated here at runtime (sphere, floating platform); no game assets are used.
+The desert (assets/scene.png) comes from tools/make_art.py, the ball is rendered here; no game assets are used.
 The workflow logic lives in launcher.py; this module only draws and calls it.
 """
 import base64
@@ -13,12 +13,14 @@ import threading
 import zlib
 
 W, H = 980, 600
-BG_TOP, BG_BOTTOM = (12, 16, 40), (18, 22, 52)
-CARD, CARD_HI, CARD_LINE = '#161d3b', '#1d2650', '#2b3768'
-TEXT, MUTED, ACCENT, OK, WARN, ERR = '#f2f4ff', '#8f9bc8', '#2ad0bd', '#5cc98e', '#e8b05a', '#ef7a72'
-BTN_IDLE, BTN_IDLE_TEXT = '#242d58', '#c9d0f0'
-SPHERE_PALETTE = [(255, 110, 96), (255, 236, 200), (40, 200, 188), (96, 92, 226)]
-SPHERE_SIZE = 168
+# daylight desert: sandstone paper, dark umber text, terracotta as the only accent
+PAPER, RAISED, RAISED_HI, LINE = '#fbf3e4', '#efe2ca', '#e6d4b4', '#e4d4b8'
+TEXT, MUTED, ACCENT, ACCENT_HI = '#33200f', '#75593c', '#b4441f', '#9a3717'
+OK, WARN, ERR = '#2c7349', '#85560a', '#b3261e'
+PANEL = (424, 32, 948, 568)  # drawn into scene.png, see tools/make_art.py
+BALL_POS = (231, 397)        # where the slab in scene.png carries the ball
+SPHERE_PALETTE = [(226, 92, 52), (255, 238, 204), (22, 150, 150), (247, 178, 62)]
+SPHERE_SIZE = 164
 SPHERE_FRAMES = 32
 
 
@@ -64,7 +66,7 @@ class SphereRenderer:
                 tx, ty = x * ct - y * st, x * st + y * ct
                 ndl = x * lx + y * ly + z * lz
                 shade = 0.34 + 0.74 * max(0.0, ndl)
-                spec = max(0.0, 2 * ndl * z - lz) ** 28
+                spec = 0.55 * max(0.0, 2 * ndl * z - lz) ** 28
                 rim = (1 - z) ** 3 * 0.55
                 lon0 = math.atan2(tx, max(z, 1e-6))
                 self.pix.append(((py * size + px) * 4, cov, ty, lon0, shade, spec, rim))
@@ -77,22 +79,26 @@ class SphereRenderer:
             f = v % 1.0
             base = pal[int(math.floor(v)) % 4]
             if f < 0.05 or f > 0.95:  # thin bright seam between bands
-                base = (250, 250, 255)
-            out[ofs] = min(255, int(base[0] * shade + spec * 240 + rim * 60))
-            out[ofs + 1] = min(255, int(base[1] * shade + spec * 240 + rim * 200))
-            out[ofs + 2] = min(255, int(base[2] * shade + spec * 240 + rim * 255))
+                base = (255, 248, 232)
+            out[ofs] = min(255, int(base[0] * (shade + 0.05) + spec * 240 + rim * 120))
+            out[ofs + 1] = min(255, int(base[1] * shade + spec * 240 + rim * 84))
+            out[ofs + 2] = min(255, int(base[2] * (shade - 0.05) + spec * 240 + rim * 48))
             out[ofs + 3] = int(255 * cov)
         return out
 
 
-def shadow(w, h):
-    out = bytearray(w * h * 4)
-    cx, cy = (w - 1) / 2, (h - 1) / 2
+def rrect_rgba(w, h, r, fill, line=None, lw=1):
+    """Anti-aliased rounded rectangle (tk's canvas polygons are jagged)."""
+    rgb = lambda c: tuple(int(c[i:i + 2], 16) for i in (1, 3, 5))  # noqa: E731
+    fill, line, out = rgb(fill), rgb(line or fill), bytearray(w * h * 4)
     for y in range(h):
         for x in range(w):
-            d = math.hypot((x - cx) / cx, (y - cy) / cy)
-            a = max(0.0, 1 - d) ** 1.6 * 0.55
-            out[(y * w + x) * 4 + 3] = int(255 * a)
+            qx, qy = abs(x + 0.5 - w / 2) - w / 2 + r, abs(y + 0.5 - h / 2) - h / 2 + r
+            d = math.hypot(max(qx, 0), max(qy, 0)) + min(max(qx, qy), 0) - r
+            edge = min(1.0, max(0.0, d + lw + 0.5))
+            ofs = (y * w + x) * 4
+            out[ofs:ofs + 3] = bytes(int(a + (b - a) * edge) for a, b in zip(fill, line))
+            out[ofs + 3] = int(255 * min(1.0, max(0.0, 0.5 - d)))
     return out
 
 
@@ -113,14 +119,8 @@ def write_ico(path, sizes=(16, 32, 48, 64, 128, 256)):
 
 # ---------------------------------------------------------------- canvas helpers
 
-def rrect(c, x1, y1, x2, y2, r, **kw):
-    pts = [x1 + r, y1, x2 - r, y1, x2, y1, x2, y1 + r, x2, y2 - r, x2, y2,
-           x2 - r, y2, x1 + r, y2, x1, y2, x1, y2 - r, x1, y1 + r, x1, y1]
-    return c.create_polygon(pts, smooth=True, **kw)
-
-
-def mix(a, b, t):
-    return '#%02x%02x%02x' % tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
+def shorten(s, n):
+    return s if len(s) <= n else s[:n - 1] + '…'
 
 
 class LogWriter:
@@ -149,13 +149,14 @@ class LauncherUI:
         root.resizable(False, False)
         sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
         root.geometry(f'{W}x{H}+{(sw - W) // 2}+{max(0, (sh - H) // 2 - 30)}')
-        root.configure(bg='#0a0e26')
-        self.c = c = tk.Canvas(root, width=W, height=H, highlightthickness=0, bd=0, bg='#0a0e26')
+        root.configure(bg=PAPER)
+        self.c = c = tk.Canvas(root, width=W, height=H, highlightthickness=0, bd=0, bg=PAPER)
         c.pack()
 
         self.q = queue.Queue()
         self.busy = False
         self.t = 0.0
+        self.images = {}
         self.status = ('Bereit', MUTED)
         self.log_lines = []
         self.log_win = None
@@ -165,7 +166,8 @@ class LauncherUI:
         for key in ('<Return>', '<space>'):
             root.bind(key, lambda e: self._activate())
 
-        self._background()
+        self.scene_img = tk.PhotoImage(file=os.path.join(L.RES_DIR, 'assets', 'scene.png'))
+        c.create_image(0, 0, image=self.scene_img, anchor='nw')
         self._hero()
         self._cards()
         self._bottom_bar()
@@ -173,67 +175,49 @@ class LauncherUI:
         self._tick()
         self._pump()
 
-    # ----- static scenery
-    def _background(self):
-        c = self.c
-        for i in range(0, H, 3):
-            c.create_rectangle(0, i, W, i + 3, outline='', fill=mix(BG_TOP, BG_BOTTOM, i / H))
+    def _shape(self, w, h, r, fill, line=None, lw=1):
+        key = (w, h, r, fill, line, lw)
+        if key not in self.images:
+            self.images[key] = photo(self.tk, w, h, rrect_rgba(*key))
+        return self.images[key]
 
     def _hero(self):
         c = self.c
-        cx, top = 215, 360
-        tw, th = 54, 27  # iso tile half-size
-        self.platform = []
-        for gy in range(3):
-            for gx in range(3):
-                x = cx + (gx - gy) * tw
-                y = top + (gx + gy - 2) * th
-                top_pts = [x, y - th, x + tw, y, x, y + th, x - tw, y]
-                checker = (gx + gy) % 2
-                c.create_polygon(x - tw, y, x, y + th, x, y + th + 16, x - tw, y + 16,
-                                 fill='#1a2a5c' if checker else '#162250', outline='#0d1433')
-                c.create_polygon(x, y + th, x + tw, y, x + tw, y + 16, x, y + th + 16,
-                                 fill='#12204a' if checker else '#0f1a3e', outline='#0d1433')
-                c.create_polygon(top_pts, fill='#2a3f86' if checker else '#24357a', outline='#4a62b8', width=1)
-        self.shadow_img = photo(self.tk, 150, 46, shadow(150, 46))
-        self.shadow_item = c.create_image(cx, top - 2, image=self.shadow_img)
         self.sphere = SphereRenderer(SPHERE_SIZE)
         self.frames = []
-        self.sphere_item = c.create_image(cx, 264, image='')
-        c.create_text(215, 472, text='KULA WORLD', fill=TEXT, font=('Bahnschrift SemiBold', 30))
-        c.create_text(215, 504, text='Recompiled', fill=ACCENT, font=('Bahnschrift', 13))
-        c.create_text(215, 532, text='PAL · SCES-01000 · dein eigenes Disc-Image', fill=MUTED, font=('Segoe UI', 9))
+        self.frame_no = 0.0
+        self.sphere_item = c.create_image(*BALL_POS, image='')
+        c.create_text(40, 64, text='Kula World', anchor='w', fill=TEXT, font=('Bahnschrift SemiBold', 34))
+        c.create_text(42, 104, text='Recompiled, PAL-Version SCES-01000', anchor='w', fill=TEXT, font=('Segoe UI', 11))
 
     def _cards(self):
-        L = self.L
+        L, c = self.L, self.c
         self.cards = []
         specs = [
             ('Disc-Image', 'Die .cue deines eigenen Dumps', 'Auswählen', self.choose_image),
             ('Bauen', 'Übersetzt den Spielcode in eine Windows-exe', 'Bauen', lambda: self.task(L.step_build_native)),
             ('Spielen', 'Startet nativ, ohne Emulator', 'Spielen', lambda: self.task(L.step_play)),
         ]
-        x1, x2 = 430, W - 40
-        c = self.c
-        c.create_text(x1, 56, text='In drei Schritten zum Spiel', anchor='w', fill=TEXT,
+        x1, x2 = PANEL[0] + 32, PANEL[2] - 32
+        c.create_text(x1, 72, text='In drei Schritten zum Spiel', anchor='w', fill=TEXT,
                       font=('Segoe UI Semibold', 17))
-        c.create_text(x1, 84, text='Keine Spieldaten dabei: alles entsteht aus deiner eigenen Disc',
+        c.create_text(x1, 100, text='Ohne Spieldaten: alles entsteht aus deiner eigenen Disc',
                       anchor='w', fill=MUTED, font=('Segoe UI', 10))
         for i, (title, desc, label, cmd) in enumerate(specs):
-            y1 = 120 + i * 120
-            y2 = y1 + 104
-            card = {'bg': rrect(c, x1, y1, x2, y2, 16, fill=CARD, outline=CARD_LINE, width=1),
-                    'badge': c.create_oval(x1 + 22, y1 + 30, x1 + 66, y1 + 74, fill='#222c58', outline=CARD_LINE),
-                    'num': c.create_text(x1 + 44, y1 + 52, text=str(i + 1), fill=TEXT, font=('Bahnschrift SemiBold', 16)),
-                    'title': c.create_text(x1 + 86, y1 + 36, text=title, anchor='w', fill=TEXT,
-                                           font=('Segoe UI Semibold', 14)),
-                    'desc': c.create_text(x1 + 86, y1 + 62, text=desc, anchor='w', fill=MUTED,
-                                          font=('Segoe UI', 10), width=300),
-                    'chip': c.create_text(x1 + 86, y1 + 84, text='', anchor='w', fill=MUTED, font=('Segoe UI', 9)),
+            y1 = 128 + i * 112
+            mid = y1 + 56
+            c.create_line(x1, y1, x2, y1, fill=LINE)
+            bx = x2 - 64
+            card = {'badge': c.create_image(x1 + 16, mid),
+                    'num': c.create_text(x1 + 16, mid, text=str(i + 1), fill=TEXT, font=('Segoe UI Semibold', 11)),
+                    'title': c.create_text(x1 + 48, mid - 24, text=title, anchor='w', fill=TEXT,
+                                           font=('Segoe UI Semibold', 13)),
+                    'desc': c.create_text(x1 + 48, mid, text=desc, anchor='w', fill=MUTED, font=('Segoe UI', 10)),
+                    'chip': c.create_text(x1 + 48, mid + 24, text='', anchor='w', fill=MUTED, font=('Segoe UI', 10)),
+                    'ring': c.create_image(bx, mid, state='hidden', image=self._shape(136, 48, 12, PAPER, TEXT, 2)),
+                    'btn': c.create_image(bx, mid),
+                    'btn_text': c.create_text(bx, mid, text=label, font=('Segoe UI Semibold', 11)),
                     'cmd': cmd, 'enabled': False}
-            bx2, bx1 = x2 - 22, x2 - 152
-            card['btn'] = rrect(c, bx1, y1 + 32, bx2, y1 + 72, 10, fill=ACCENT, outline='')
-            card['btn_text'] = c.create_text((bx1 + bx2) / 2, y1 + 52, text=label, fill='#06221f',
-                                             font=('Segoe UI Semibold', 11))
             for item in (card['btn'], card['btn_text']):
                 c.tag_bind(item, '<Button-1>', lambda e, cd=card: self._click(cd))
                 c.tag_bind(item, '<Enter>', lambda e, cd=card: self._hover(cd, True))
@@ -242,30 +226,35 @@ class LauncherUI:
 
     def _bottom_bar(self):
         c = self.c
-        x1, x2, y = 430, W - 40, 504
-        self.status_item = c.create_text(x1, y, text='', anchor='w', fill=MUTED, font=('Segoe UI', 10), width=x2 - x1)
-        rrect(c, x1, y + 20, x2, y + 30, 5, fill='#161d3b', outline='')
-        self.bar = rrect(c, x1, y + 20, x1, y + 30, 5, fill=ACCENT, outline='')
-        self.bar_span = (x1, x2, y + 20, y + 30)
-        self.links = {}
-        for i, (text, cmd) in enumerate((('Protokoll', self.show_log),)):
-            item = c.create_text(x1 + i * 110, y + 56, text=text, anchor='w', fill=MUTED,
-                                 font=('Segoe UI', 10, 'underline'))
-            c.tag_bind(item, '<Button-1>', lambda e, f=cmd: f())
-            c.tag_bind(item, '<Enter>', lambda e, it=item: (c.itemconfig(it, fill=TEXT), c.config(cursor='hand2')))
-            c.tag_bind(item, '<Leave>', lambda e, it=item: (c.itemconfig(it, fill=MUTED), c.config(cursor='')))
-        c.create_text(x2, y + 56, text='Tab wählt, Enter startet', anchor='e', fill=MUTED, font=('Segoe UI', 9))
+        x1, x2, y = PANEL[0] + 32, PANEL[2] - 32, 488
+        c.create_line(x1, 464, x2, 464, fill=LINE)
+        self.status_item = c.create_text(x1, y, text='', anchor='w', fill=MUTED, font=('Segoe UI', 10))
+        # one segment per step; while something runs, a highlight walks over them
+        seg = (x2 - x1 - 16) // 3
+        self.bar = [c.create_image(x1 + i * (seg + 8), y + 20, anchor='nw') for i in range(3)]
+        self.seg = seg
+        link = c.create_text(x1, y + 48, text='Protokoll', anchor='w', fill=MUTED, font=('Segoe UI', 10, 'underline'))
+        c.tag_bind(link, '<Button-1>', lambda e: self.show_log())
+        c.tag_bind(link, '<Enter>', lambda e: (c.itemconfig(link, fill=TEXT), c.config(cursor='hand2')))
+        c.tag_bind(link, '<Leave>', lambda e: (c.itemconfig(link, fill=MUTED), c.config(cursor='')))
+        c.create_text(x2, y + 48, text='Tab wählt, Enter startet', anchor='e', fill=MUTED, font=('Segoe UI', 10))
 
     # ----- interaction
     def _hover(self, card, on):
         card['hover'] = on
-        if card['enabled'] and not self.busy:
-            fill = ('#5fe3d3' if on else ACCENT) if card.get('primary') else ('#2e3866' if on else BTN_IDLE)
-            self.c.itemconfig(card['btn'], fill=fill)
-            self.c.itemconfig(card['bg'], fill=CARD_HI if on else CARD)
-            self.c.config(cursor='hand2' if on else '')
+        self._paint_button(card)
+        self.c.config(cursor='hand2' if on and card['enabled'] and not self.busy else '')
+
+    def _paint_button(self, card):
+        active, hover = card['enabled'] and not self.busy, card.get('hover')
+        if active and card.get('primary'):
+            fill, line, text = ACCENT_HI if hover else ACCENT, None, '#ffffff'
+        elif active:
+            fill, line, text = RAISED_HI if hover else RAISED, '#d9c5a2', TEXT
         else:
-            self.c.config(cursor='')
+            fill, line, text = PAPER, LINE, '#9c8465'
+        self.c.itemconfig(card['btn'], image=self._shape(128, 40, 8, fill, line))
+        self.c.itemconfig(card['btn_text'], fill=text)
 
     def _move_focus(self, step):
         usable = [i for i, cd in enumerate(self.cards) if cd['enabled']]
@@ -297,7 +286,7 @@ class LauncherUI:
             try:
                 with contextlib.redirect_stdout(LogWriter(self.log)):
                     fn(self.log)
-                self.status = ('Fertig ✓', OK)
+                self.status = ('Fertig', OK)
             except self.L.LauncherError as e:
                 msg = str(e)  # e is unbound once the except block ends; the dialog runs later
                 self.log('FEHLER: ' + msg)
@@ -327,8 +316,8 @@ class LauncherUI:
         w = self.log_win = tk.Toplevel(self.root)
         w.title('Protokoll')
         w.geometry('820x420')
-        w.configure(bg='#0a0e26')
-        txt = tk.Text(w, bg='#0d1230', fg='#cdd5ff', insertbackground=TEXT, relief='flat',
+        w.configure(bg=PAPER)
+        txt = tk.Text(w, bg=PAPER, fg=TEXT, insertbackground=TEXT, relief='flat',
                       font=('Consolas', 9), padx=10, pady=8, wrap='none')
         sb = tk.Scrollbar(w, command=txt.yview)
         txt.config(yscrollcommand=sb.set)
@@ -357,8 +346,8 @@ class LauncherUI:
         have_disc = bool(image)
         have_exe = os.path.isfile(L.native_exe())
         states = [
-            (True, have_disc, 'Kula World (Europe) erkannt' if have_disc else 'noch kein Image',
-             os.path.basename(image) if have_disc else ''),
+            (True, have_disc, 'erkannt' if have_disc else 'noch kein Image',
+             shorten(os.path.basename(image), 32) if have_disc else ''),
             (have_disc, have_exe, 'native exe gebaut' if have_exe else
              ('bereit' if have_disc else 'erst Disc-Image wählen'), ''),
             (have_exe, False, 'bereit' if have_exe else 'erst bauen', ''),
@@ -368,50 +357,26 @@ class LauncherUI:
         for i, (card, (enabled, done, chip, extra)) in enumerate(zip(self.cards, states)):
             card['enabled'] = enabled
             card['primary'] = i == primary
-            active = enabled and not self.busy
-            if not active:
-                btn, txt = '#1c2448', '#4f5885'
-            elif card['primary']:
-                btn, txt = ACCENT, '#06221f'
-            else:
-                btn, txt = BTN_IDLE, BTN_IDLE_TEXT
-            if not (active and card.get('hover')):  # _hover owns the colour while the pointer is on it
-                c.itemconfig(card['btn'], fill=btn)
-            c.itemconfig(card['btn_text'], fill=txt)
-            c.itemconfig(card['btn'], outline=TEXT if i == self.focus else '', width=2)
-            c.itemconfig(card['badge'], fill='#123d3a' if done else '#222c58', outline=OK if done else CARD_LINE)
-            c.itemconfig(card['num'], text='✓' if done else str(self.cards.index(card) + 1),
-                         fill=OK if done else TEXT)
-            c.itemconfig(card['chip'], text=chip + (f'  ·  {extra}' if extra else ''),
-                         fill=OK if done else (WARN if 'fehlt' in chip else MUTED))
-        c.itemconfig(self.status_item, text=self.status[0], fill=self.status[1])
+            self._paint_button(card)
+            c.itemconfig(card['ring'], state='normal' if i == self.focus else 'hidden')
+            c.itemconfig(card['badge'], image=self._shape(32, 32, 16, OK if done else RAISED, None if done else '#d9c5a2'))
+            c.itemconfig(card['num'], text='✓' if done else str(i + 1), fill='#ffffff' if done else TEXT)
+            c.itemconfig(card['chip'], text=chip + (f' · {extra}' if extra else ''),
+                         fill=OK if done else MUTED)
+            lit = int(self.t * 2.5) % 3 == i if self.busy else done
+            c.itemconfig(self.bar[i], image=self._shape(self.seg, 6, 3, ACCENT if lit else RAISED_HI))
+        c.itemconfig(self.status_item, text=shorten(self.status[0], 66), fill=self.status[1])
 
     def _tick(self):
-        c = self.c
         self.t += 0.033
         # sphere frames are rendered lazily, one per tick, so the window shows up at once
         if len(self.frames) < SPHERE_FRAMES:
             self.frames.append(photo(self.tk, SPHERE_SIZE, SPHERE_SIZE,
-                                     self.sphere.frame(len(self.frames) * math.pi / SPHERE_FRAMES)))
-        idx = int(self.t * 12) % len(self.frames)
-        c.itemconfig(self.sphere_item, image=self.frames[idx])
-        x1, x2, y1, y2 = self.bar_span
-        if self.busy:
-            seg = (x2 - x1) * 0.28
-            p = (self.t * 0.6) % 1.0
-            a = x1 + (x2 - x1 + seg) * p - seg
-            c.coords(self.bar, *self._bar_pts(max(x1, a), min(x2, a + seg), y1, y2))
-        else:
-            done = sum(1 for cd in self.cards if c.itemcget(cd['num'], 'text') == '✓')
-            c.coords(self.bar, *self._bar_pts(x1, x1 + (x2 - x1) * done / 3, y1, y2))
+                                     self.sphere.frame(0.3 + len(self.frames) * math.pi / SPHERE_FRAMES)))
+        if self.busy:  # the ball rolls only while the launcher is working
+            self.frame_no += 0.4
+        self.c.itemconfig(self.sphere_item, image=self.frames[int(self.frame_no) % len(self.frames)])
         self.root.after(33, self._tick)
-
-    @staticmethod
-    def _bar_pts(a, b, y1, y2):
-        b = max(b, a + 0.1)
-        r = min(5, (b - a) / 2)
-        return [a + r, y1, b - r, y1, b, y1, b, y1 + r, b, y2 - r, b, y2,
-                b - r, y2, a + r, y2, a, y2, a, y2 - r, a, y1 + r, a, y1]
 
     def run(self):
         self.root.mainloop()
@@ -419,9 +384,3 @@ class LauncherUI:
 
 def run(launcher_module):
     LauncherUI(launcher_module).run()
-
-
-if __name__ == '__main__':
-    import sys
-    if len(sys.argv) == 3 and sys.argv[1] == '--ico':
-        write_ico(sys.argv[2])
