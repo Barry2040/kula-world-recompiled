@@ -1,0 +1,23 @@
+format_version = 5
+id = "kwr.widescreen"
+version = "1.0.0"
+name = "Widescreen"
+author = "Kula World Recompiled"
+description = "Renders the game in 16:9."
+license = "MIT"
+resolver = "declarative"
+save_compatibility = "shared"
+
+[[target]]
+game_id = "SCES-01000"
+
+[[feature]]
+id = "widescreen"
+name = "Widescreen 16:9 (experimental)"
+description = "Shows more of the level to the left and right. Menus and videos stay 4:3. The sky can show gaps at the far left and right edges."
+group = "Display"
+default_enabled = false
+
+[[plugin]]
+feature = "widescreen"
+id = "kwr.widescreen"

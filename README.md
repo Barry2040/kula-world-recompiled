@@ -20,6 +20,8 @@ lassen sich Auflösung, Steuerung, Memory Cards und Mods weiter einstellen.
 Eigene Mod, im Spiel-Launcher unter Mods → Gameplay: **Start Level** lässt „Arcade“ in einer frei gewählten
 Welt (1–10) und einem Level (1–15) beginnen. Load Game und Time Trial bleiben unverändert. Quelle:
 `mods/` (Manifest plus ein kleines C-Plugin, das das 1-Spieler-Menü umschließt).
+**Widescreen 16:9 (experimentell)** unter Mods → Display zeigt im Level mehr links und rechts; Menüs bleiben 4:3.
+Am äußeren Rand kann der Himmel Lücken haben.
 
 Voraussetzung: Windows 10/11 x64 und [Git](https://git-scm.com/) (`winget install Git.Git`).
 Ohne Oberfläche: `KulaWorldLauncher.exe --cli "Pfad\zum\Spiel.cue" [--play]` (Ausgabe in `launcher-cli.log`).

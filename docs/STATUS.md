@@ -45,5 +45,9 @@ Nicht geprüft: „Load Game“ mit eingeschalteter Mod (braucht einen Spielstan
 
 ## Weitere Ideen (eigene Umsetzung nötig)
 
-- Breitbild: psxrecomp `[widescreen]` mit `gte_game_mode` plus eigene Cull-Stellen-Analyse.
+- Breitbild-Lücken am Himmel beheben: Mod `kwr.widescreen` (Plugin: `psx_mod_set_fixed_display_aspect(16, 9)`
+  plus Weltszenen-Prädikat „Spielzustand 0x000A2EC0 == 1“, sonst pillarboxt psxrecomp wegen des
+  Vollbild-Himmels) läuft, im Spiel geprüft. Am Rand fehlen Himmels-Polygone: Cull-Stellen des Spiels finden
+  und als `[[widescreen.cull.keep]]` / `[[widescreen.cull.sxy]]` in game.toml eintragen. Das braucht
+  `title.py` zum Neu-Generieren (für Claude blockiert).
 - Schnellere Ladezeiten: `psx.enhancement.cd-speed` wird im Release-Build vom Framework ausgeschlossen.

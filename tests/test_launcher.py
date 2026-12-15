@@ -77,13 +77,15 @@ def test_play_without_build(tmp_path, monkeypatch):
         launcher.step_play(print)
 
 
-def test_shipped_mods_are_wired():
+@pytest.mark.parametrize('pkg_id, source', [('kwr.start-level', 'kwr_start_level.c'),
+                                             ('kwr.widescreen', 'kwr_widescreen.c')])
+def test_shipped_mods_are_wired(pkg_id, source):
     import tomllib
-    pkg = os.path.join(launcher.MODS_DIR, 'preloaded', 'packages', 'kwr.start-level', '1.0.0', 'manifest.toml')
+    pkg = os.path.join(launcher.MODS_DIR, 'preloaded', 'packages', pkg_id, '1.0.0', 'manifest.toml')
     with open(pkg, 'rb') as f:
         manifest = tomllib.load(f)
-    src = open(os.path.join(launcher.MODS_DIR, 'src', 'kwr_start_level.c'), encoding='utf-8').read()
+    src = open(os.path.join(launcher.MODS_DIR, 'src', source), encoding='utf-8').read()
     # the C plugin registers under the id the manifest activates, for the title it was written for
-    assert manifest['plugin'][0]['id'] == 'kwr.start-level' and '"kwr.start-level"' in src
+    assert manifest['plugin'][0]['id'] == pkg_id and f'"{pkg_id}"' in src
     assert manifest['target'][0]['game_id'] == 'SCES-01000'
     assert 'mods/src/*.c' in launcher.TITLE_CMAKELISTS
